@@ -1,0 +1,73 @@
+name: Verify assets and deploy research notes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: research-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Restore and validate original public assets
+        run: |
+          python - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, urllib.request, urllib.parse, time
+          manifest = json.loads(pathlib.Path('asset-manifest.json').read_text())
+          base = 'https://turtlebot-so101-lab-notes.sasa-4185.chatgpt.site/'
+          def restore(item):
+              name, expected = item
+              p = pathlib.Path(name)
+              if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == expected:
+                  return
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(base + urllib.parse.quote(name), timeout=90) as response:
+                          data = response.read()
+                      if hashlib.sha256(data).hexdigest() != expected:
+                          raise ValueError('SHA-256 mismatch: ' + name)
+                      p.parent.mkdir(parents=True, exist_ok=True)
+                      p.write_bytes(data)
+                      return
+                  except Exception:
+                      if attempt == 2: raise
+                      time.sleep(3 * (attempt + 1))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as workers:
+              list(workers.map(restore, manifest.items()))
+          print('Verified all', len(manifest), 'original attachments by SHA-256.')
+          PY
+      - name: Preserve verified files in public repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add files
+          if ! git diff --cached --quiet; then
+            git commit -m "Preserve verified original research attachments"
+            git push origin HEAD:main
+          fi
+      - name: Assemble static site
+        run: |
+          mkdir -p _site
+          cp -a index.html *.js styles.css *.woff *.webp research-font-license.txt .nojekyll files research resources _site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4
