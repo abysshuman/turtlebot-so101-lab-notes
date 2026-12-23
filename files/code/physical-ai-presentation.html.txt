@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physical AI 제어와 선형대수 발표</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- KaTeX 수학 수식 라이브러리 탑재 (수식 깨짐 방지) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        /* 1. 디자인 시스템 토큰 정의 (밝고 세련된 테마) */
+        :root {
+            --bg-primary: #faf9f6;       /* 따뜻한 라이트 아이보리 */
+            --bg-secondary: #ffffff;     /* 순백색 카드 배경 */
+            --text-primary: #0f172a;     /* 딥 차콜 */
+            --text-secondary: #475569;   /* 슬레이트 그레이 */
+            --accent-blue: #1d4ed8;      /* 클래식 블루 (신뢰감) */
+            --accent-sky: #3b82f6;       /* 밝은 스카이 블루 */
+            --accent-muted: #eff6ff;     /* 연한 블루 하이라이트 */
+            --border-color: #e2e8f0;     /* 경계선 */
+            --code-bg: #1e293b;          /* 코드 블록 (가독성을 위한 다크 유지) */
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0;
+        }
+
+        body {
+            background-color: #0f172a; /* 발표 제어 영역 바깥은 어두운 톤으로 몰입도 증가 */
+            font-family: 'Noto Sans KR', sans-serif;
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 슬라이드 뷰포트 컨테이너 (16:9 고정 비율) */
+        #presentation-viewport {
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            background-color: var(--bg-primary);
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        /* 개별 슬라이드 기본 스타일 */
+        .slide-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 60px 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            transform: translateX(30px);
+            background-color: var(--bg-primary);
+        }
+
+        /* 활성화된 슬라이드 상태 */
+        .slide-container.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+        }
+
+        /* 지난 슬라이드 상태 */
+        .slide-container.prev-slide {
+            transform: translateX(-30px);
+        }
+
+        /* 배경 장식 선형 그라데이션 원형 블롭 */
+        .slide-container::before {
+            content: '';
+            position: absolute;
+            top: -150px;
+            right: -150px;
+            width: 450px;
+            height: 450px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.07) 0%, transparent 70%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .slide-container > * { 
+            position: relative; 
+            z-index: 1; 
+        }
+
+        /* 2. 타이포그래피 */
+        h1 {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans KR', sans-serif;
+            font-weight: 800;
+            font-size: 54px;
+            line-height: 1.25;
+            color: var(--accent-blue);
+        }
+
+        h2.slide-header {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans KR', sans-serif;
+            font-weight: 700;
+            font-size: 36px;
+            color: var(--text-primary);
+            border-left: 6px solid var(--accent-blue);
+            padding-left: 20px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        h2.slide-header .slide-number {
+            font-size: 20px;
+            color: var(--accent-sky);
+            font-weight: 600;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        h3 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent-blue);
+            margin-bottom: 12px;
+        }
+
+        p {
+            font-size: 18px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+
+        ul {
+            list-style-type: none;
+        }
+
+        li {
+            font-size: 18px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            position: relative;
+            padding-left: 25px;
+        }
+
+        li::before {
+            content: "•";
+            color: var(--accent-sky);
+            font-weight: bold;
+            font-size: 22px;
+            position: absolute;
+            left: 5px;
+            top: -2px;
+        }
+
+        /* 3. 레이아웃 및 카드 컴포넌트 */
+        .content-body {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 40px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .grid-equal-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            width: 100%;
+        }
+
+        .card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.02);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(29, 78, 216, 0.05);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .card-highlight {
+            background-color: var(--accent-muted);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        /* 4. 이미지 및 도표 플레이스홀더 */
+        .visual-container {
+            background-color: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 100%;
+            height: 380px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .visual-container i {
+            font-size: 48px;
+            color: var(--accent-sky);
+            margin-bottom: 12px;
+        }
+
+        .visual-container p.caption {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        /* 5. 수학 수식 및 코드블럭 렌더링 최적화 */
+        .math-block {
+            background-color: #f8fafc;
+            border-left: 5px solid var(--accent-blue);
+            padding: 16px 20px;
+            border-radius: 0 12px 12px 0;
+            margin: 12px 0;
+            font-size: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.01);
+        }
+
+        pre {
+            background-color: var(--code-bg);
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            color: #e2e8f0;
+            line-height: 1.5;
+            overflow-x: auto;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .code-keyword { color: #f43f5e; font-weight: bold; }
+        .code-func { color: #38bdf8; }
+        .code-comment { color: #64748b; font-style: italic; }
+        .code-val { color: #fbbf24; }
+
+        /* 하단 푸터 */
+        .slide-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .slide-footer .logo {
+            font-weight: bold;
+            color: var(--accent-blue);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* 6. 내비게이션 컨트롤 영역 */
+        #controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 1280px;
+            margin-top: 20px;
+            padding: 12px 24px;
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 12px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: #ffffff;
+            font-size: 16px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .control-btn:hover {
+            background: var(--accent-sky);
+            transform: translateY(-1px);
+        }
+
+        .control-btn:active {
+            transform: translateY(1px);
+        }
+
+        #slide-indicator {
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 16px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .nav-arrows {
+            display: flex;
+            gap: 12px;
+        }
+
+        /* 여러 슬라이드 보기(Sorter) 모드 */
+        #sorter-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        #sorter-overlay h2 {
+            color: #ffffff;
+            margin-bottom: 24px;
+            text-align: center;
+            font-size: 32px;
+        }
+
+        .sorter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .sorter-thumb {
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-radius: 12px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .sorter-thumb:hover {
+            border-color: var(--accent-sky);
+            transform: scale(1.02);
+        }
+
+        .sorter-thumb.active {
+            border-color: var(--accent-sky);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+
+        .sorter-thumb h4 {
+            color: #ffffff;
+            font-size: 14px;
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sorter-thumb .thumb-num {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* 7. 출력 인쇄 및 PDF 저장 대응 미디어 쿼리 (@media print) */
+        @media print {
+            body {
+                background: none !important;
+                background-color: #ffffff !important;
+                overflow: visible !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            #presentation-viewport {
+                width: 100% !important;
+                height: auto !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                overflow: visible !important;
+                transform: none !important;
+            }
+
+            .slide-container {
+                position: relative !important;
+                display: flex !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                transform: none !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                width: 100% !important;
+                height: 100vh !important; /* 각 슬라이드가 프린트 한 화면에 들어맞게 유도 */
+                border: none !important;
+                box-sizing: border-box !important;
+                background-color: #ffffff !important;
+                padding: 40px 60px !important;
+            }
+
+            #controls, #sorter-overlay, .control-btn {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 프레젠테이션 화면 본체 -->
+<div id="presentation-viewport">
+
+    <!-- SLIDE 1: TITLE -->
+    <div class="slide-container active" id="slide1">
+        <div class="content-body" style="justify-content: center; align-items: flex-start; gap: 20px;">
+            <span style="font-size: 18px; font-weight: 700; color: var(--accent-sky); letter-spacing: 2px; text-transform: uppercase;">선형대수학 융합 탐구 수행평가</span>
+            <h1>Physical AI 제어와<br><span style="color: var(--text-primary);">선형대수적 좌표계 변환</span></h1>
+            <p style="font-size: 22px; max-width: 800px; margin-top: 10px; color: var(--text-secondary);">
+                다관절 로봇공학의 핵심 이론인 <strong>정기하학(Forward Kinematics)</strong>을 활용한 2차원 및 3차원 공간 제어 알고리즘 분석과 순수 파이썬 구현
+            </p>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>발표자: [이름 작성] | 지도교사: 구대환 선생님</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 2: INTRODUCTION -->
+    <div class="slide-container" id="slide2">
+        <h2 class="slide-header">
+            <span>01. 탐구 동기: 왜 Physical AI 인가?</span>
+            <span class="slide-number">Slide 02</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-2">
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <p>
+                        인공지능 기술이 가상 세계를 넘어 물리적 실체와 유기적으로 결합하는 <strong>Physical AI(물리적 인공지능)</strong> 시대에 직면해 있습니다. 자율주행 차량, 의학용 정밀 수술 로봇, 인간형 로봇(휴머노이드)의 핵심은 결국 <strong>'정밀한 위치 제어'</strong>입니다.
+                    </p>
+                    <div class="card card-highlight">
+                        <h3>인간의 뇌(AI)와 몸(Robot)을 잇는 수학적 가교</h3>
+                        <p style="font-size: 16px; margin-top: 8px;">
+                            AI가 아무리 정교하게 목적지의 좌표를 연산하더라도, 물리 로봇의 개별 모터 구동 축에 맞추어 운동을 제어하지 못하면 무용지물입니다. <strong>교과 과정의 선형 변환과 행렬식</strong>은 이러한 한계를 연결하는 핵심 알고리즘 구조를 제공합니다.
+                        </p>
+                    </div>
+                </div>
+                <div class="visual-container">
+                    <i class="fa-solid fa-microchip"></i>
+                    <h3 style="margin-bottom: 10px;">Physical AI 정보 흐름</h3>
+                    <!-- SVG 다이어그램을 삽입해 이미지 깨짐 방지 -->
+                    <svg width="250" height="150" viewBox="0 0 250 150">
+                        <rect x="10" y="45" width="60" height="50" rx="5" fill="#1d4ed8" />
+                        <text x="40" y="75" fill="#white" font-size="12" text-anchor="middle" font-weight="bold">AI (두뇌)</text>
+                        
+                        <path d="M 70 70 L 90 70" stroke="#3b82f6" stroke-width="3" fill="none" marker-end="url(#arrow)" />
+                        
+                        <rect x="95" y="45" width="60" height="50" rx="5" fill="#3b82f6" />
+                        <text x="125" y="75" fill="#white" font-size="12" text-anchor="middle" font-weight="bold">변환행렬</text>
+                        
+                        <path d="M 155 70 L 175 70" stroke="#3b82f6" stroke-width="3" fill="none" />
+                        
+                        <rect x="180" y="45" width="60" height="50" rx="5" fill="#0f172a" />
+                        <text x="210" y="75" fill="#white" font-size="12" text-anchor="middle" font-weight="bold">로봇 (구동)</text>
+
+                        <!-- 화살표 정의 -->
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                              <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b82f6"/>
+                            </marker>
+                        </defs>
+                    </svg>
+                    <p class="caption">의사결정 상태공간을 대수적 변환을 거쳐 실제 물리 구동 공간으로 사상</p>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>01. 탐구 동기 및 개념 설정</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 3: MATHEMATICAL CORE - MATRIX & TRANSFORMATION -->
+    <div class="slide-container" id="slide3">
+        <h2 class="slide-header">
+            <span>02. 선형대수 핵심 개념: 선형 변환과 기저</span>
+            <span class="slide-number">Slide 03</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-equal-2">
+                <div class="card">
+                    <h3>선형 변환 (Linear Transformation)</h3>
+                    <p style="font-size: 16px; margin-bottom: 12px;">
+                        정의역에 속하는 임의의 두 벡터 <span class="math-inline">u, v</span>와 스칼라 <span class="math-inline">c</span>에 대해 아래 두 가지 성질을 만족하는 사상 <span class="math-inline">T</span>를 의미합니다.
+                    </p>
+                    <div class="math-block">
+                        $$T(u + v) = T(u) + T(v)$$
+                        $$T(cu) = cT(u)$$
+                    </div>
+                    <p style="font-size: 16px;">
+                        공간 내의 기하학적 회전 동작은 선형 변환 성질을 그대로 충족하므로, 좌표계의 상태 전이를 고차원 행렬곱 연산으로 정밀하게 정형화할 수 있습니다.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>기저(Basis)의 변경과 좌표계</h3>
+                    <p style="font-size: 16px;">
+                        로봇 관절들은 각각 자신만의 독립적인 기준 축과 기저인 <strong>로컬 좌표계(Local Frame)</strong>를 보유합니다.
+                    </p>
+                    <ul style="margin-top: 15px; font-size: 15px;">
+                        <li><strong>로컬 좌표 기저:</strong> 마디(Link)가 뻗어나가는 축 중심의 상대 구조</li>
+                        <li><strong>글로벌 표준 기저:</strong> 지면(Ground)을 기준으로 삼는 절대 고정 기저</li>
+                    </ul>
+                    <p style="font-size: 15px; margin-top: 15px; color: var(--accent-blue); font-weight: bold;">
+                        "개별 관절 기준계의 기저 벡터를 월드 기준 표준기저벡터로 정렬하고 사상하는 핵심이 변환 행렬입니다."
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>02. 수학적 원리 (선형 변환)</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 4: 2D ROTATION & VECTOR COUPLING -->
+    <div class="slide-container" id="slide4">
+        <h2 class="slide-header">
+            <span>03. 2차원 평면에서의 회전 변환과 위치 합성</span>
+            <span class="slide-number">Slide 04</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-2">
+                <div>
+                    <p style="margin-bottom: 15px;">
+                        2차원 평면에서 원점을 기준으로 벡터를 <span class="math-inline">\theta</span>만큼 회전시키는 <strong>회전 표준 행렬(Standard Matrix)</strong>은 다음과 같습니다.
+                    </p>
+                    <div class="math-block">
+                        $$R_\theta = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}$$
+                    </div>
+                    <h3>관절 결합과 벡터 덧셈</h3>
+                    <p style="font-size: 16px;">
+                        길이가 <span class="math-inline">L_1, L_2</span>인 로봇에서, 첫 번째 및 두 번째 링크 벡터의 독립적 회전 사상을 기하학적으로 더하여 최종 손끝 좌표를 구합니다.
+                    </p>
+                    <div class="math-block" style="font-size: 18px;">
+                        $$\begin{pmatrix} x \\ y \end{pmatrix} = R_{\theta_1} \begin{pmatrix} L_1 \\ 0 \end{pmatrix} + R_{(\theta_1 + \theta_2)} \begin{pmatrix} L_2 \\ 0 \end{pmatrix}$$
+                    </div>
+                </div>
+                <div class="visual-container" style="height: 420px;">
+                    <i class="fa-solid fa-bezier-curve"></i>
+                    <h3 style="margin-bottom: 10px;">2D 2관절 정기하학 시각화</h3>
+                    <svg width="240" height="200" viewBox="0 0 240 200">
+                        <!-- 격자 선 -->
+                        <line x1="20" y1="180" x2="220" y2="180" stroke="#cbd5e0" stroke-width="1" stroke-dasharray="4" />
+                        <line x1="20" y1="20" x2="20" y2="180" stroke="#cbd5e0" stroke-width="1" stroke-dasharray="4" />
+                        
+                        <!-- 링크 1 -->
+                        <line x1="20" y1="180" x2="100" y2="110" stroke="#1d4ed8" stroke-width="4" />
+                        <circle cx="20" cy="180" r="6" fill="#0f172a" />
+                        <text x="35" y="170" fill="#1d4ed8" font-size="12">L1, θ1</text>
+                        
+                        <!-- 링크 2 -->
+                        <line x1="100" y1="110" x2="190" y2="80" stroke="#3b82f6" stroke-width="4" />
+                        <circle cx="100" cy="110" r="6" fill="#0f172a" />
+                        <text x="115" y="105" fill="#3b82f6" font-size="12">L2, θ2</text>
+                        
+                        <!-- 손끝 -->
+                        <circle cx="190" cy="80" r="8" fill="#f43f5e" />
+                        <text x="180" y="65" fill="#f43f5e" font-size="12" font-weight="bold">손끝 (x, y)</text>
+                    </svg>
+                    <p class="caption">표준 회전 행렬의 누적 및 평행이동 벡터 합산 과정</p>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>03. 2차원 평면 로봇 제어</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 5: 3D ROTATION AXIS MATRIX -->
+    <div class="slide-container" id="slide5">
+        <h2 class="slide-header">
+            <span>04. 3차원 공간 확장: 기본 회전 행렬의 유도</span>
+            <span class="slide-number">Slide 05</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-equal-2">
+                <div class="card">
+                    <h3>3차원 주축(Principal Axis) 기준 회전</h3>
+                    <p style="font-size: 16px; margin-bottom: 12px;">
+                        3차원 유클리드 공간 <span class="math-inline">\mathbb{R}^3</span>에서는 회전 축이 3차원 주축인 <span class="math-inline">X, Y, Z</span>축 전체로 확장됩니다.
+                    </p>
+                    <p style="font-size: 15px; margin-bottom: 5px;">
+                        <strong>Z축 기준 회전 (<span class="math-inline">R_z(\theta)</span>) :</strong>
+                    </p>
+                    <div class="math-block">
+                        $$R_z(\theta) = \begin{pmatrix} \cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{pmatrix}$$
+                    </div>
+                    <p style="font-size: 14px; color: var(--text-secondary);">
+                        수평 선회 구동(Yaw)을 의미하며, 해당 회전 시 변하지 않는 고정 축($Z$)의 성분은 표준 정렬 상태 $[0, 0, 1]^T$ 기저를 그대로 유지합니다.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>X축 및 Y축 기준 회전 행렬</h3>
+                    <p style="font-size: 15px; margin-bottom: 8px;">
+                        마찬가지로 각 축에 대한 정밀 선형 변환을 의미하는 기본 회전 행렬 구조는 대수적으로 다음과 같이 성립합니다.
+                    </p>
+                    <div class="math-block" style="font-size: 18px;">
+                        $$R_x(\theta) = \begin{pmatrix} 1 & 0 & 0 \\ 0 & \cos\theta & -\sin\theta \\ 0 & \sin\theta & \cos\theta \end{pmatrix}$$
+                    </div>
+                    <div class="math-block" style="font-size: 18px;">
+                        $$R_y(\theta) = \begin{pmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{pmatrix}$$
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>04. 3차원 공간 확장 원리</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 6: HOMOGENEOUS TRANSFORMATION MATRIX -->
+    <div class="slide-container" id="slide6">
+        <h2 class="slide-header">
+            <span>05. 차원의 결합: 동차 변환 행렬(4x4)의 대수적 본질</span>
+            <span class="slide-number">Slide 06</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-2">
+                <div>
+                    <p style="margin-bottom: 12px;">
+                        관절을 연달아 구동할 때, 단순 회전 외에 마디 길이만큼의 '평행이동'이 매칭되어 수행됩니다. 하지만 평행이동 변환은 선형 사상이 아니므로 곱셈으로 일괄 통합할 수 없습니다.
+                    </p>
+                    <div class="card card-highlight" style="padding: 20px; margin-bottom: 12px;">
+                        <h3>동차 좌표계 (Homogeneous Coordinates)</h3>
+                        <p style="font-size: 15px; margin-top: 5px;">
+                            3차원의 좌표계에 차원을 인위적으로 하나 올려 4차원 투영 공간 $[x, y, z, 1]^T$ 상에서 결합 연산함으로써 비선형성을 완벽히 극복합니다.
+                        </p>
+                    </div>
+                    <div class="math-block" style="font-size: 22px;">
+                        $$T = \left[ \begin{array}{ccc|c} & R_{3\times3} & & p_{3\times1} \\ \hline 0 & 0 & 0 & 1 \end{array} \right]$$
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>각 성분의 선형대수적 유기 관계</h3>
+                    <ul style="font-size: 15px; gap: 8px; display: flex; flex-direction: column;">
+                        <li><strong>상단 $3 \times 3$ 부분 행렬 ($R$):</strong> 로컬 기준 방향의 월드 대비 주축 방향 정렬을 수용하는 정형 회전 사상</li>
+                        <li><strong>우측 우열 벡터 ($p$):</strong> 지면 글로벌 원점에서 해당 조인트 원점 위치까지의 병진이동 성분</li>
+                        <li><strong>하단 경계 전치 벡터 $[0, 0, 0, 1]$:</strong> 선형대수학적 연산 시 정규 매크로 일관성을 유지하게 돕는 차원 정합 장치</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>05. 동차 변환 행렬 분석</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 7: CASCADE MATRIX PRODUCT AND TRANSFORMATION CHAIN -->
+    <div class="slide-container" id="slide7">
+        <h2 class="slide-header">
+            <span>06. 다관절 로봇 체인의 좌표 연쇄와 행렬 곱</span>
+            <span class="slide-number">Slide 07</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-equal-2">
+                <div class="card">
+                    <h3>행렬 곱셈의 결합법칙의 공학적 극치</h3>
+                    <p style="font-size: 16px; margin-bottom: 15px;">
+                        로봇공학 설계의 위대함은 다자유도 마디 전개에서 모든 회전과 이동을 연이은 단순 순차 행렬곱으로 종결시킬 수 있다는 점에 있습니다.
+                    </p>
+                    <div class="math-block" style="font-size: 24px; margin-bottom: 15px;">
+                        $$T_{total} = T_1 \cdot T_2 \cdot T_3 \cdots T_n$$
+                    </div>
+                    <p style="font-size: 15px;">
+                        각 관절의 동차 행렬을 단순 연쇄 연산함으로써, 최종 디바이스의 자유도와 마디 개수에 무관하게 매우 간결하고 우아하게 최외곽 엔드 이펙터의 절대 공간 기하 좌표를 실시간 산출해 낼 수 있습니다.
+                    </p>
+                </div>
+                <div class="visual-container" style="height: 400px;">
+                    <i class="fa-solid fa-link"></i>
+                    <h3 style="margin-bottom: 10px;">3차원 다관절 변환 연쇄도</h3>
+                    <svg width="240" height="180" viewBox="0 0 240 180">
+                        <!-- 좌표계 베이스 -->
+                        <rect x="20" y="140" width="40" height="20" rx="3" fill="#64748b" />
+                        <line x1="40" y1="140" x2="40" y2="100" stroke="#0f172a" stroke-width="3" />
+                        <text x="50" y="130" fill="#0f172a" font-size="11" font-weight="bold">Base (T1)</text>
+                        
+                        <!-- 조인트 1 에서 조인트 2 -->
+                        <line x1="40" y1="100" x2="120" y2="70" stroke="#1d4ed8" stroke-width="4" />
+                        <circle cx="120" cy="70" r="10" fill="#3b82f6" />
+                        <text x="135" y="75" fill="#1d4ed8" font-size="11" font-weight="bold">Joint 2 (T2)</text>
+                        
+                        <!-- 조인트 2 에서 조인트 3 -->
+                        <line x1="120" y1="70" x2="200" y2="50" stroke="#3b82f6" stroke-width="4" />
+                        <circle cx="200" cy="50" r="8" fill="#f43f5e" />
+                        <text x="175" y="35" fill="#f43f5e" font-size="11" font-weight="bold">End-Effector</text>
+                    </svg>
+                    <p class="caption">각 조인트 로컬 프레임 변환의 곱연쇄를 통한 최종 궤적 도출</p>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>06. 연쇄 행렬곱 체인</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 8: RAW PYTHON CODE (WITHOUT NUMPY) -->
+    <div class="slide-container" id="slide8">
+        <h2 class="slide-header">
+            <span>07. 파이썬 구현: Numpy를 철저히 배제한 행렬곱 구현</span>
+            <span class="slide-number">Slide 08</span>
+        </h2>
+        <div class="content-body" style="justify-content: flex-start; gap: 10px;">
+            <p style="font-size: 16px; margin-bottom: 5px;">
+                구대환 선생님의 제약 조건에 따라, 빌트인 연산 모듈인 <span class="math-inline">Numpy</span>를 완전히 거부하고, 행렬곱 정의 본질인 행과 열의 내적 합 계산을 직접 파이썬 소스 제어문과 3중 반복문 알고리즘으로 명확히 코딩했습니다.
+            </p>
+            <pre>
+<span class="code-keyword">import</span> math
+
+<span class="code-keyword">def</span> <span class="code-func">mat_mul_4x4</span>(A, B):
+    <span class="code-comment"># 4x4 크기의 다차원 리스트(영행렬) 초기화</span>
+    result = [[<span class="code-val">0.0</span>] * <span class="code-val">4</span> <span class="code-keyword">for</span> _ <span class="code-keyword">in</span> <span class="code-func">range</span>(<span class="code-val">4</span>)]
+    
+    <span class="code-comment"># 행렬곱 정의(행 i와 열 j의 내적 연산)의 3중 반복문 구현</span>
+    <span class="code-keyword">for</span> i <span class="code-keyword">in</span> <span class="code-func">range</span>(<span class="code-val">4</span>):        <span class="code-comment"># A의 행</span>
+        <span class="code-keyword">for</span> j <span class="code-keyword">in</span> <span class="code-func">range</span>(<span class="code-val">4</span>):    <span class="code-comment"># B의 열</span>
+            <span class="code-keyword">for</span> k <span class="code-keyword">in</span> <span class="code-func">range</span>(<span class="code-val">4</span>): <span class="code-comment"># 내적 원소 누적 합산</span>
+                result[i][j] += A[i][k] * B[k][j]
+    <span class="code-keyword">return</span> result
+            </pre>
+            <p style="font-size: 15px; color: var(--text-secondary);">
+                이 방식은 컴퓨터 로레벨 메모리가 선형대수의 연속 연산을 스케줄링하고 전개하는 대수 원리를 확실히 깨닫게 만듭니다.
+            </p>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>07. 파이썬 소스 코드 분석</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 9: CONCLUSION & FUTURE STUDY -->
+    <div class="slide-container" id="slide9">
+        <h2 class="slide-header">
+            <span>08. 결론 및 향후 탐구 제언</span>
+            <span class="slide-number">Slide 09</span>
+        </h2>
+        <div class="content-body">
+            <div class="grid-equal-2">
+                <div class="card">
+                    <h3>주요 배운 점</h3>
+                    <ul style="font-size: 16px; gap: 10px; display: flex; flex-direction: column;">
+                        <li>단순히 지면 위의 활자로만 이해했던 행렬 및 선형 변환이 고도화된 3차원 물리 AI 공간 해석을 지탱하는 실제적 도구임을 통찰했습니다.</li>
+                        <li>Numpy 라이브러리를 쓰지 않고 저수준의 행렬곱 알고리즘을 한땀한땀 작성하며 선형 결합의 연산 복잡도를 명확히 이해했습니다.</li>
+                    </ul>
+                </div>
+                <div class="card card-highlight">
+                    <h3>심화 연구 제언 (생기부 심화 탐구)</h3>
+                    <ul style="font-size: 16px; gap: 10px; display: flex; flex-direction: column;">
+                        <li><strong>역기하학 (Inverse Kinematics):</strong> 목표 공간 좌표를 입력받았을 때 역으로 각 관절 제어각 세트를 산출하는 수학적 탐색 연구 연계.</li>
+                        <li><strong>특이점 (Singularity) 해석:</strong> 특정 배치에서 자유도를 상실해 동작이 불가해지는 특이 구간을 **행렬식이 0인 조건 ($\det(J)=0$)**과 연결해 진단 제어 탐구 확장.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">
+            <span class="logo">LINEAR ALGEBRA × ROBOTICS</span>
+            <span>08. 결론 및 향후 포부</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- 하단 컨트롤 바 영역 -->
+<div id="controls">
+    <button class="control-btn" id="btn-sorter" onclick="toggleSorter()">
+        <i class="fa-solid fa-table-cells-large"></i> 슬라이드 모아보기
+    </button>
+    
+    <div id="slide-indicator">1 / 9</div>
+    
+    <div class="nav-arrows">
+        <button class="control-btn" onclick="prevSlide()">
+            <i class="fa-solid fa-arrow-left"></i> 이전
+        </button>
+        <button class="control-btn" onclick="nextSlide()">
+            다음 <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <button class="control-btn" onclick="window.print()" style="background: var(--accent-blue);">
+            <i class="fa-solid fa-file-pdf"></i> PDF 저장/인쇄
+        </button>
+    </div>
+</div>
+
+<!-- 여러 슬라이드 보기 오버레이 화면 (Sorter) -->
+<div id="sorter-overlay" onclick="toggleSorter()">
+    <h2>전체 슬라이드 목록</h2>
+    <div class="sorter-grid" id="sorter-grid">
+        <!-- JS로 자동 생성됨 -->
+    </div>
+</div>
+
+<script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide-container');
+    const totalSlides = slides.length;
+    const indicator = document.getElementById('slide-indicator');
+
+    // 1. 슬라이드 상태 제어 함수
+    function showSlide(index) {
+        if (index < 0) index = 0;
+        if (index >= totalSlides) index = totalSlides - 1;
+
+        slides.forEach((slide, idx) => {
+            slide.classList.remove('active', 'prev-slide');
+            if (idx === index) {
+                slide.classList.add('active');
+            } else if (idx < index) {
+                slide.classList.add('prev-slide');
+            }
+        });
+
+        currentSlide = index;
+        indicator.textContent = `${currentSlide + 1} / ${totalSlides}`;
+        updateSorterActive();
+    }
+
+    function nextSlide() {
+        if (currentSlide < totalSlides - 1) {
+            showSlide(currentSlide + 1);
+        }
+    }
+
+    function prevSlide() {
+        if (currentSlide > 0) {
+            showSlide(currentSlide - 1);
+        }
+    }
+
+    // 2. 키보드 네비게이션 매핑
+    document.addEventListener('keydown', (e) => {
+        if (document.getElementById('sorter-overlay').style.display === 'flex') {
+            if (e.key === 'Escape') toggleSorter();
+            return;
+        }
+
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+            nextSlide();
+        } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+            prevSlide();
+        }
+    });
+
+    // 3. 슬라이드 Sorter 오버레이 구축 및 제어
+    function initSorter() {
+        const sorterGrid = document.getElementById('sorter-grid');
+        sorterGrid.innerHTML = '';
+        
+        slides.forEach((slide, idx) => {
+            const titleElem = slide.querySelector('h1') || slide.querySelector('h2.slide-header span');
+            const titleText = titleElem ? titleElem.textContent.replace(/\d+\./, '').trim() : `슬라이드 ${idx + 1}`;
+            
+            const thumb = document.createElement('div');
+            thumb.className = `sorter-thumb ${idx === currentSlide ? 'active' : ''}`;
+            thumb.setAttribute('onclick', `selectFromSorter(event, ${idx})`);
+            
+            thumb.innerHTML = `
+                <h4>${titleText}</h4>
+                <div style="height:60px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:24px;">
+                    <i class="fa-solid fa-file-powerpoint"></i>
+                </div>
+                <div class="thumb-num">${idx + 1} / ${totalSlides}</div>
+            `;
+            sorterGrid.appendChild(thumb);
+        });
+    }
+
+    function toggleSorter() {
+        const overlay = document.getElementById('sorter-overlay');
+        if (overlay.style.display === 'flex') {
+            overlay.style.display = 'none';
+        } else {
+            initSorter();
+            overlay.style.display = 'flex';
+        }
+    }
+
+    function selectFromSorter(event, index) {
+        event.stopPropagation(); // 오버레이 자체 클릭 이벤트 버블링 방지
+        showSlide(index);
+        document.getElementById('sorter-overlay').style.display = 'none';
+    }
+
+    function updateSorterActive() {
+        const thumbs = document.querySelectorAll('.sorter-thumb');
+        thumbs.forEach((thumb, idx) => {
+            if (idx === currentSlide) {
+                thumb.classList.add('active');
+            } else {
+                thumb.classList.remove('active');
+            }
+        });
+    }
+
+    // 4. 터치 스와이프 내비게이션 (모바일/태블릿 터치 지원)
+    let touchStartX = 0;
+    let touchEndX = 0;
+    
+    document.addEventListener('touchstart', e => {
+        touchStartX = e.changedTouches[0].screenX;
+    });
+
+    document.addEventListener('touchend', e => {
+        touchEndX = e.changedTouches[0].screenX;
+        handleSwipe();
+    });
+
+    function handleSwipe() {
+        const threshold = 50; // 스와이프 민감도 임계치
+        if (touchStartX - touchEndX > threshold) {
+            nextSlide(); // 왼쪽으로 밀기 -> 다음 슬라이드
+        } else if (touchEndX - touchStartX > threshold) {
+            prevSlide(); // 오른쪽으로 밀기 -> 이전 슬라이드
+        }
+    }
+
+    // 5. 로드 완료 후 실행 및 수학 수식 렌더링 활성화
+    window.onload = function() {
+        // KaTeX 자동 렌더러 가동 (모든 달러 기호 수식 변환)
+        if (typeof renderMathInElement === 'function') {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+        }
+        showSlide(0);
+        initSorter();
+    };
+</script>
+
+</body>
+</html>
